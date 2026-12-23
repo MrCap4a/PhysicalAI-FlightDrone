@@ -1,9 +1,9 @@
-name: Build, test and deploy
+name: Build, test and publish
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
           exit 1
       - name: Publish verified image
         id: publish
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -64,66 +64,3 @@ jobs:
           digest=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
           [[ "$digest" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]
           echo "image=$digest" >> "$GITHUB_OUTPUT"
-  deploy:
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    concurrency:
-      group: physical-ai-production
-      cancel-in-progress: false
-    environment: production
-    steps:
-      - uses: actions/checkout@v4
-      - name: Deploy exact image over SSH
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_IMAGE: ${{ needs.build.outputs.image }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Stable, isolated directory on the target server.
-          : "${DEPLOY_PORT:=22}"
-          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
-          [[ "$DEPLOY_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
-          [[ "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]]
-          [[ "$DEPLOY_IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]
-          [[ -n "$DEPLOY_SSH_KEY" && -n "$DEPLOY_KNOWN_HOSTS" ]]
-          umask 077
-          ssh_dir=$(mktemp -d)
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          opts=(-i "$ssh_dir/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=10)
-          target="$DEPLOY_USER@$DEPLOY_HOST"
-          ssh "${opts[@]}" -p "$DEPLOY_PORT" "$target" 'mkdir -p /opt/physical-ai-ui && chmod 700 /opt/physical-ai-ui'
-          # Upload to a temporary path; current live configuration remains intact.
-          scp "${opts[@]}" -P "$DEPLOY_PORT" compose.yaml "$target:/opt/physical-ai-ui/compose.next.yaml"
-          ssh "${opts[@]}" -p "$DEPLOY_PORT" "$target" "bash -s -- '$DEPLOY_IMAGE'" <<'REMOTE'
-          set -euo pipefail
-          cd /opt/physical-ai-ui
-          image="$1"
-          docker pull "$image"
-          printf 'PHYSICAL_AI_IMAGE=%s\n' "$image" > .deploy.next.env
-          docker compose -p physical-ai-ui --env-file .deploy.next.env -f compose.next.yaml config -q
-          # If the new service fails readiness, revert the old image/config if any.
-          if docker compose -p physical-ai-ui --env-file .deploy.next.env -f compose.next.yaml up -d --wait --wait-timeout 90; then
-            mv compose.next.yaml compose.yaml
-            mv .deploy.next.env .deploy.env
-          else
-            docker compose -p physical-ai-ui --env-file .deploy.next.env -f compose.next.yaml logs --tail=100 || true
-            if [[ -f compose.yaml && -f .deploy.env ]]; then
-              docker compose -p physical-ai-ui --env-file .deploy.env -f compose.yaml up -d --wait --wait-timeout 90
-            else
-              docker compose -p physical-ai-ui --env-file .deploy.next.env -f compose.next.yaml down
-            fi
-            exit 1
-          fi
-          docker compose -p physical-ai-ui --env-file .deploy.env -f compose.yaml ps
-          REMOTE
