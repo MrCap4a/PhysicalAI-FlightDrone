@@ -59,6 +59,7 @@ function statusUI() {
   $('pause').disabled=!connected||state.failed;$('reset').disabled=!connected;
 }
 function connect(){
+  if (document.hidden || (socket && socket.readyState !== WebSocket.CLOSED)) return;
   const scheme=location.protocol==='https:'?'wss:':'ws:';
   socket=new WebSocket(scheme+'//'+location.host+'/ws');
   socket.onopen=()=>{
@@ -386,3 +387,21 @@ try{
 }catch(e){
   webglFailed=true;console.error(e);$('loading').classList.remove('hidden');$('loading').querySelector('span').textContent='Браузер не поддерживает WebGL. Откройте страницу в современном браузере.';
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) connect();
+});
+
+// Keep the on-demand deployment awake only while this tab is visible.
+(() => {
+  const base = '/PhysicalAI-FlightDrone/';
+  if (!location.pathname.startsWith(base)) return;
+  const heartbeat = () => {
+    if (!document.hidden) {
+      fetch(base + '_keepalive', { cache: 'no-store' }).catch(() => {});
+    }
+  };
+  document.addEventListener('visibilitychange', heartbeat);
+  setInterval(heartbeat, 30_000);
+  heartbeat();
+})();
