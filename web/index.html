@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Physical AI · Flight Lab</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <section class="controls" aria-label="Управление экспериментом">
+      <div class="control">
+        <div class="control-head"><label for="wind">Боковой ветер</label><output id="wind-value">0,6 Н</output></div>
+        <input id="wind" type="range" min="-2" max="2" step="0.1" value=".6">
+        <div class="range-labels"><span>← 2 Н</span><span>0</span><span>2 Н →</span></div>
+        <p>Сила ветра, действующая на корпус</p>
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="frequency">Частота управления</label><output id="freq-value">500 Гц</output></div>
+        <input id="frequency" type="range" min="5" max="1000" step="1" value="500">
+        <div class="range-labels"><span>5 Гц</span><span>500 Гц</span><span>1000 Гц</span></div>
+        <p>Как часто регулятор обновляет команды</p>
+      </div>
+      <div class="control fault-control">
+        <div class="control-head"><label for="fault">Отказ датчика угла</label><span id="sensor-tag" class="tag good">ИСПРАВЕН</span></div>
+        <label class="switch-row"><input id="fault" type="checkbox"><span class="switch"></span><span>Имитировать отказ</span></label>
+        <p>Шум измерения возрастает; доступен резервный прогноз</p>
+      </div>
+    </section>
+    <section class="dashboard">
+      <div class="canvas-card">
+        <div class="scene" id="scene">
+          <div class="scene-head"><div class="scene-label"><b>ИСПЫТАТЕЛЬНАЯ ПЛОЩАДКА</b><span>MuJoCo · плоскость X–Z · вариант 12</span></div><span class="live"><i id="conn-dot"></i><span id="connection">Подключение</span></span></div>
+          <div id="sensor-marker" class="sensor-marker hidden"><strong>ДАТЧИК УГЛА</strong><small>ОТКАЗ</small></div>
+          <div class="scene-foot"><span>ЗАДАННАЯ ВЫСОТА <b>1,20 м</b></span><span id="wind-scene">ВЕТЕР → 0,6 Н</span></div>
+          <div class="scene-alert hidden" id="scene-alert"><span id="alert-title"></span><p id="alert-description"></p></div>
+          <div class="loading" id="loading"><div class="loader"></div><span>Подключаем физический движок…</span></div>
+        </div>
+        <div class="scene-actions">
+          <div class="mode-summary"><span class="mode-dot" id="mode-dot"></span><div><strong id="mode-label">Стабилизация</strong><small id="mode-caption">Обычный режим управления</small></div></div>
+          <div class="buttons"><button id="pause" class="button secondary" type="button" disabled><span id="pause-icon">Ⅱ</span> <span id="pause-label">Пауза</span></button><button id="reset" class="button primary" type="button" disabled>↻ &nbsp; Сбросить</button></div>
+        </div>
+      </div>
+      <aside class="telemetry">
+        <div class="panel-heading"><span class="eyebrow">ТЕЛЕМЕТРИЯ</span><span id="time">00.00 с</span></div>
+        <div class="metric"><label>Высота</label><strong id="altitude">1,20<span>м</span></strong><div class="metric-sub">Цель: 1,20 м</div></div>
+        <div class="metric"><label>Смещение</label><strong id="position">0,00<span>м</span></strong><div class="metric-sub">От исходной точки</div></div>
+        <div class="metric"><label>Наклон корпуса</label><strong id="pitch">0,0<span>°</span></strong><div class="metric-sub">Истинное значение модели</div></div>
+        <div class="graph"><div class="graph-head"><span>Угол за последние 8 с</span><b>°</b></div><canvas id="chart" aria-label="График угла"></canvas><div class="legend"><span><i class="line-true"></i> Истинный</span><span><i class="line-sensor"></i> Датчик</span></div></div>
+        <div class="note"><span>i</span><p>При отказе датчика контроллер может перейти на резервный прогноз угла. Порог потери устойчивости отмечается в симуляции.</p></div>
+      </aside>
+    </section>
+    <footer><span>Лабораторная №1 · Влияние ветра, частоты управления и отказа датчика</span><span>Physics 1000 Hz <b>·</b> MuJoCo</span></footer>
+  </main>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Allow only the runtime to enter the Docker build context.
+**
+!requirements-web.txt
+!lab_core.py
+!web_app.py
+!drone.xml
+!web/
+!web/**
+web/vendor/*.tgz
+web/vendor/package/
+web/**/__pycache__/
+web/**/*.map

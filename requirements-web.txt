@@ -1,0 +1,6 @@
+# Runtime for browser visualization; the original notebook uses requirements.txt.
+mujoco==3.17.0
+numpy==2.3.5
+fastapi==0.141.1
+uvicorn==0.52.1
+websockets==16.0
