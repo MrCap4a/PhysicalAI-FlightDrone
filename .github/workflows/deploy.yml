@@ -60,7 +60,11 @@ jobs:
           tag="$repo:$GITHUB_SHA"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag physical-ai-ui:ci "$tag"
-          docker push "$tag"
-          digest=$(docker image inspect "$tag" --format '{{index .RepoDigests 0}}')
-          [[ "$digest" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]
-          echo "image=$digest" >> "$GITHUB_OUTPUT"
+          docker push "$tag" 2>&1 | tee "$RUNNER_TEMP/ghcr-push.log"
+          digest=$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/ghcr-push.log" | tail -n 1)
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Push completed, but no registry digest was found" >&2
+            exit 1
+          fi
+          echo "image=$repo@$digest" >> "$GITHUB_OUTPUT"
+          echo "Published $repo@$digest"
